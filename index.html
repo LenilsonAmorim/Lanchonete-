@@ -17,9 +17,12 @@ label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;marg
 #print{display:none}.ri{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.ri div{flex:1;font-size:18px}.ri span{white-space:nowrap}.tp{display:flex;gap:8px;margin:8px 0}.tp button{flex:1;padding:14px 4px}.tp .off{opacity:.35}h2:focus{outline:none}.res{margin:12px 0;line-height:1.6}.tt{display:flex;justify-content:space-between;font-size:24px;font-weight:800;margin:8px 0}
 @page{size:58mm auto;margin:0}@media print{body>*{display:none}#print{display:block;color:#000;font:2.5mm/1.3 monospace;width:48mm;margin:0;white-space:pre-wrap}body{padding:0;background:#fff}}
 </style></head><body>
-<header>Miguel Lanches</header><div id="vm"><div style="display:flex;gap:8px;max-width:640px;margin:10px auto;padding:0 12px"><button class="full" data-adm>⚙️ Editar cardápio e impressora</button></div><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto" aria-label="Pesquisar no cardápio"></div><nav id="nav"></nav><main id="list"></main>
+<header>Miguel Lanches</header><button id="link" style="display:block;width:100%;border-radius:0"></button><div id="vm"><div style="display:flex;gap:8px;max-width:640px;margin:10px auto;padding:0 12px"><button class="full" data-adm>⚙️ Editar cardápio e impressora</button></div><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto" aria-label="Pesquisar no cardápio"></div><nav id="nav"></nav><main id="list"></main>
 <div id="bar"><button class="pri" id="open"></button></div></div><main id="hist" hidden></main><div id="foot"><button id="t0" class="on" data-aba="0">🍔 Anotar</button><button id="t1" data-aba="1">📋 Pedidos</button><button id="t2" data-aba="2">🧾 Histórico</button></div>
-<dialog id="opt"></dialog><dialog id="cart"></dialog><dialog id="rev"></dialog><dialog id="adm"></dialog><dialog id="msg"></dialog><dialog id="pr"></dialog><pre id="print"></pre>
+<dialog id="opt"></dialog><dialog id="cart"></dialog><dialog id="rev"></dialog><dialog id="adm"></dialog><dialog id="msg"></dialog><dialog id="pr"></dialog><dialog id="nuv"></dialog><pre id="print"></pre>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 const P=s=>s.trim().split("\n").map(l=>l.split("|"));
 const C={
@@ -302,6 +305,7 @@ function rawbt(t){
  setTimeout(()=>{if(!document.hidden&&document.hasFocus())aviso("O RawBT não abriu. Confira se ele está instalado e abra o site no Chrome.")},2500);
 }
 function enviar(t){
+ if(st.ligado){enfileirar([t]);return aviso("Enviado para a impressora.")}
  try{
   if(st.met=="USB")usb(t);
   else if(st.met=="Sistema"){$("print").textContent=t.replace(/^~/gm,"");window.print()}
@@ -318,7 +322,8 @@ function aba(n){
 function concluir(){
  if(!st.cart.length||falta())return;
  const t=receipt(),num=st.num;registrar(t);Object.assign(st.orders.find(o=>o.num==num),{coz:via("cozinha"),ent:st.f.tipo=="Entrega"?via("entregador"):""});st.num++;st.cart=[];st.f={larg:st.f.larg};save();
- $("rev").close();$("cart").close();draw();aba(1);escolher(num);
+ $("rev").close();$("cart").close();draw();aba(1);
+ if(st.ligado){const o=st.orders.find(o=>o.num==num);enfileirar([o.coz,o.ent].filter(Boolean))}else escolher(num);
 }
 document.onclick=async e=>{
  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
@@ -339,4 +344,83 @@ document.onclick=async e=>{
 document.oninput=e=>{const k=e.target.dataset.f;if(!k)return;st.f[k]=e.target.value;save();if(k=="larg")return;upd();draw();if(k=="pag"&&e.target.value=="Dinheiro")$("cart").querySelector('[data-f="troco"]').focus()};
 $("busca").oninput=draw;
 draw();
+/* ligação entre os celulares */
+const CFG={apiKey:"AIzaSyCOMdHRbzUC5-fwNhTIX1mCdc_FGKMCtos",authDomain:"miguel-lanches.firebaseapp.com",databaseURL:"https://miguel-lanches-default-rtdb.firebaseio.com",projectId:"miguel-lanches",appId:"1:560006857328:web:8f8372284262b2fe3e2ab5"};
+let db,user=null,pend={},ocupado=false,erro="",online=false,trava;
+function status(){
+ const n=Object.keys(st.out||{}).length,f=Object.keys(pend).length;
+ $("link").textContent=erro?"⚠️ "+erro:!st.ligado?"🔗 Toque para ligar os celulares":!db?"⚠️ Sem internet. Recarregue a página":!user?"⚠️ Toque para entrar":!online?"📴 Sem conexão"+(n?" · "+n+" esperando envio":""):st.printer?"🖨️ Impressora"+(f?" · "+f+" na fila":" aguardando pedidos"):n?"⏳ Enviando "+n:"✅ Conectado à impressora";
+}
+function enfileirar(vias){
+ const k=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+ st.out??={};st.out[k]={vias};save();mandar(k);status();
+}
+function mandar(k){
+ if(!user)return;
+ db.ref("fila/"+k).set(st.out[k]).then(()=>{delete st.out[k];save();erro="";status()}).catch(e=>{erro="Não enviou. Confira as regras e o login.";status()});
+}
+async function usbSend(t){
+ if(!navigator.usb)throw Error("abra no Chrome");
+ const d=usbDev||(await navigator.usb.getDevices())[0];
+ if(!d)throw Error("toque aqui e em Autorizar impressora");
+ try{
+  await d.open();
+  if(!d.configuration)await d.selectConfiguration(1);
+  let n,ep;
+  for(const i of d.configuration.interfaces){const e=i.alternate.endpoints.find(e=>e.direction=="out"&&e.type=="bulk");if(e){n=i.interfaceNumber;ep=e.endpointNumber;break}}
+  await d.claimInterface(n);
+  if((await d.transferOut(ep,bytes(t))).status!="ok")throw Error("falha no envio");
+  usbDev=d;
+ }catch(e){usbDev=null;throw e}
+ finally{try{await d.close()}catch(e){}}
+}
+async function rodar(){
+ if(ocupado||!st.printer||!user)return;
+ ocupado=true;let ok=true;
+ try{
+  st.feito??={};
+  for(const k of Object.keys(pend).sort()){
+   const j=pend[k];if(!j)continue;
+   for(const [i,t] of (j.vias||[]).entries()){
+    if(st.feito[k+i])continue;
+    await usbSend(t);st.feito[k+i]=1;save();
+    await new Promise(r=>setTimeout(r,2000));
+   }
+   delete pend[k];db.ref("fila/"+k).remove();status();
+  }
+  Object.keys(st.feito).slice(0,-400).forEach(k=>delete st.feito[k]);save();erro="";
+ }catch(e){ok=false;erro="Não imprimiu: "+e.message;setTimeout(rodar,10000)}
+ ocupado=false;status();
+ if(ok&&Object.keys(pend).length)rodar();
+}
+async function acordado(){
+ if(st.printer&&!document.hidden)try{trava=await navigator.wakeLock.request("screen")}catch(e){}
+}
+function escutar(){
+ db.ref("fila").off();pend={};
+ if(user&&st.printer){db.ref("fila").on("value",s=>{pend=s.val()||{};status();rodar()},()=>{erro="Sem permissão. Confira as regras.";status()});acordado()}
+}
+function nuvem(){
+ $("nuv").innerHTML=`<h2 tabindex="-1" autofocus>Ligar celulares</h2>`+(user?`<p>Conectado: ${esc(user.email)}</p><label class="c"><input type="checkbox" id="imp" ${st.printer?"checked":""}>Este é o celular do cabo USB (imprime sozinho)</label>`+(st.printer?`<button class="pri full" id="aut">Autorizar impressora</button><button class="full" id="tst">Imprimir teste</button>`:"")+`<button class="full" id="sair">Sair da conta</button>`:`<input id="em" type="email" placeholder="E-mail da lanchonete"><input id="sn" type="password" placeholder="Senha"><button class="pri full" id="ent">Entrar</button>`)+`<button class="full" data-x>Fechar</button>`;
+ if(user){
+  $("imp").onchange=e=>{st.printer=e.target.checked;erro="";save();escutar();status();nuvem()};
+  $("sair").onclick=()=>{st.ligado=false;st.printer=false;save();db.ref("fila").off();firebase.auth().signOut();$("nuv").close()};
+  if(st.printer){
+   $("aut").onclick=async()=>{try{usbDev=await navigator.usb.requestDevice({filters:[]});erro="";status();rodar();aviso("Impressora autorizada.")}catch(e){aviso("Não autorizou: "+e.message)}};
+   $("tst").onclick=()=>usbSend("TESTE MIGUEL LANCHES\nImpressora ligada!").catch(e=>aviso("Não imprimiu: "+e.message));
+  }
+ }else $("ent").onclick=()=>{
+  if(!db)return aviso("Sem internet. Recarregue a página.");
+  firebase.auth().signInWithEmailAndPassword($("em").value.trim(),$("sn").value).then(()=>{st.ligado=true;save();$("nuv").close()}).catch(()=>aviso("Não entrou. Confira o e-mail, a senha e a internet."));
+ };
+ if(!$("nuv").open)$("nuv").showModal();
+}
+$("link").onclick=nuvem;
+document.addEventListener("visibilitychange",()=>{acordado();if(!document.hidden)rodar()});
+if(window.firebase){
+ firebase.initializeApp(CFG);db=firebase.database();
+ db.ref(".info/connected").on("value",s=>{online=!!s.val();status();if(online)rodar()});
+ firebase.auth().onAuthStateChanged(u=>{user=u;if(u){st.ligado=true;save();Object.keys(st.out||{}).forEach(mandar)}escutar();status()});
+}
+status();
 </script></body></html>
