@@ -14,10 +14,10 @@ main{max-width:640px;margin:auto;padding:0 12px}h2{font-family:Georgia,serif;mar
 #bar{position:fixed;left:0;right:0;bottom:62px;padding:12px;background:#17130f}#bar button{width:100%}
 dialog{width:min(600px,96vw);max-height:92vh;background:var(--bg);color:var(--ink);border:2px solid var(--gold);border-radius:12px;padding:14px}
 label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;margin:0 4px 0 0}
-#print{display:none}.ri{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.ri div{flex:1;font-size:18px}.ri span{white-space:nowrap}.tp{display:flex;gap:8px;margin:8px 0}.tp button{flex:1;padding:14px 4px}.tp .off{opacity:.35}h2:focus{outline:none}[hidden]{display:none!important}.res{margin:12px 0;line-height:1.6}.tt{display:flex;justify-content:space-between;font-size:24px;font-weight:800;margin:8px 0}
+#print{display:none}.ri{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.ri div{flex:1;font-size:18px}.ri span{white-space:nowrap}.tp{display:flex;gap:8px;margin:8px 0}.tp button{flex:1;padding:14px 4px}.tp .off{opacity:.35}h2:focus{outline:none}[hidden]{display:none!important}#gate{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:60px 24px;text-align:center}.res{margin:12px 0;line-height:1.6}.tt{display:flex;justify-content:space-between;font-size:24px;font-weight:800;margin:8px 0}
 @page{size:58mm auto;margin:0}@media print{body>*{display:none}#print{display:block;color:#000;font:bold 5mm/1.15 monospace;width:48mm;margin:0;white-space:pre-wrap}body{padding:0;background:#fff}}
 </style></head><body>
-<header>Miguel Lanches</header><button id="link" style="display:block;width:100%;border-radius:0"></button><div id="vm"><div style="display:flex;gap:8px;max-width:640px;margin:10px auto;padding:0 12px"><button class="full" data-adm>⚙️ Editar cardápio e impressora</button></div><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto" aria-label="Pesquisar no cardápio"></div><nav id="nav"></nav><main id="list"></main>
+<div id="gate"><h2>Miguel Lanches</h2><input id="gs" type="password" placeholder="Senha" autocomplete="current-password"><button class="pri full" id="gb">Entrar</button></div><header>Miguel Lanches</header><button id="link" style="display:block;width:100%;border-radius:0"></button><div id="vm"><div style="display:flex;gap:8px;max-width:640px;margin:10px auto;padding:0 12px"><button class="full" data-adm>⚙️ Editar cardápio e impressora</button></div><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto" aria-label="Pesquisar no cardápio"></div><nav id="nav"></nav><main id="list"></main>
 <div id="bar"><button class="pri" id="open"></button></div></div><main id="hist" hidden></main><div id="foot"><button id="t0" class="on" data-aba="0">🍔 Anotar</button><button id="t1" data-aba="1">📋 Pedidos</button><button id="t2" data-aba="2">🧾 Histórico</button></div>
 <dialog id="opt"></dialog><dialog id="cart"></dialog><dialog id="rev"></dialog><dialog id="adm"></dialog><dialog id="msg"></dialog><dialog id="pr"></dialog><dialog id="nuv"></dialog><pre id="print"></pre>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -414,11 +414,16 @@ function nuvem(){
  if(!$("nuv").open)$("nuv").showModal();
 }
 $("link").onclick=nuvem;
+$("gate").hidden=!!st.ligado;
+$("gb").onclick=()=>{
+ if(!db)return aviso("Sem internet. Recarregue a página.");
+ firebase.auth().signInWithEmailAndPassword("miguellanches@miguel-lanches.firebaseapp.com",$("gs").value).then(()=>{$("gs").value=""}).catch(e=>aviso(e.code=="auth/network-request-failed"?"Sem internet.":"Senha incorreta."));
+};
 document.addEventListener("visibilitychange",()=>{acordado();if(!document.hidden)rodar()});
 if(window.firebase){
  firebase.initializeApp(CFG);db=firebase.database();
  db.ref(".info/connected").on("value",s=>{online=!!s.val();status();if(online)rodar()});
- firebase.auth().onAuthStateChanged(u=>{user=u;if(u){st.ligado=true;save();Object.keys(st.out||{}).forEach(mandar)}escutar();status()});
+ firebase.auth().onAuthStateChanged(u=>{user=u;$("gate").hidden=!!u;if(!u){st.ligado=false;save()}else{st.ligado=true;save();Object.keys(st.out||{}).forEach(mandar)}escutar();status()});
 }
 status();
 </script></body></html>
