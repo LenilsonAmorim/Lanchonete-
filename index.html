@@ -14,8 +14,8 @@ main{max-width:640px;margin:auto;padding:0 12px}h2{font-family:Georgia,serif;mar
 #bar{position:fixed;left:0;right:0;bottom:62px;padding:12px;background:#17130f}#bar button{width:100%}
 dialog{width:min(600px,96vw);max-height:92vh;background:var(--bg);color:var(--ink);border:2px solid var(--gold);border-radius:12px;padding:14px}
 label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;margin:0 4px 0 0}
-#print{display:none}.ri{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.ri div{flex:1;font-size:18px}.ri span{white-space:nowrap}.tp{display:flex;gap:8px;margin:8px 0}.tp button{flex:1;padding:14px 4px}.tp .off{opacity:.35}h2:focus{outline:none}.res{margin:12px 0;line-height:1.6}.tt{display:flex;justify-content:space-between;font-size:24px;font-weight:800;margin:8px 0}
-@page{size:58mm auto;margin:0}@media print{body>*{display:none}#print{display:block;color:#000;font:2.5mm/1.3 monospace;width:48mm;margin:0;white-space:pre-wrap}body{padding:0;background:#fff}}
+#print{display:none}.ri{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.ri div{flex:1;font-size:18px}.ri span{white-space:nowrap}.tp{display:flex;gap:8px;margin:8px 0}.tp button{flex:1;padding:14px 4px}.tp .off{opacity:.35}h2:focus{outline:none}[hidden]{display:none!important}.res{margin:12px 0;line-height:1.6}.tt{display:flex;justify-content:space-between;font-size:24px;font-weight:800;margin:8px 0}
+@page{size:58mm auto;margin:0}@media print{body>*{display:none}#print{display:block;color:#000;font:bold 5mm/1.15 monospace;width:48mm;margin:0;white-space:pre-wrap}body{padding:0;background:#fff}}
 </style></head><body>
 <header>Miguel Lanches</header><button id="link" style="display:block;width:100%;border-radius:0"></button><div id="vm"><div style="display:flex;gap:8px;max-width:640px;margin:10px auto;padding:0 12px"><button class="full" data-adm>⚙️ Editar cardápio e impressora</button></div><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto" aria-label="Pesquisar no cardápio"></div><nav id="nav"></nav><main id="list"></main>
 <div id="bar"><button class="pri" id="open"></button></div></div><main id="hist" hidden></main><div id="foot"><button id="t0" class="on" data-aba="0">🍔 Anotar</button><button id="t1" data-aba="1">📋 Pedidos</button><button id="t2" data-aba="2">🧾 Histórico</button></div>
@@ -26,7 +26,8 @@ label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;marg
 <script>
 const P=s=>s.trim().split("\n").map(l=>l.split("|"));
 const C={
-"Sanduíches":[null,P(`Miguel Burg|15|Hambúrguer, bacon, queijo, presunto, ovo, alface, tomate, molho especial
+"Sanduíches":[null,P(`Bauru Simples|10|
+Miguel Burg|15|Hambúrguer, bacon, queijo, presunto, ovo, alface, tomate, molho especial
 Miguel Cheddar|13|Hambúrguer, cheddar, ovo, alface, tomate, molho
 Miguel Bacon|13|Hambúrguer, mussarela, bacon, alface, tomate, molho
 Miguel Bauru Especial|13|Hambúrguer, mussarela, presunto, ovo, alface, milho, tomate, molho
@@ -135,6 +136,7 @@ const fee=()=>st.f.tipo==="Entrega"?Math.round((parseFloat(String(st.f.taxa||0).
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 let M=get("mlMenu")||Object.entries(C).map(([c,[sz,l]])=>({c,s:sz||[],items:l.map(x=>({n:x[0],p:x.slice(1,1+(sz?sz.length:1)).map(Number),d:sz?"":x[2]||"",f:x[0]=="Creme"?CR:x[0]=="Milk-shake"?MS:/suco/i.test(x[0])?SU:[],a:x[0]=="Açaí"||x[0]=="Creme"?AC:[]}))}));
+{const g=M.find(g=>g.c=="Sanduíches");if(g&&!st.bauru){if(!g.items.some(i=>i.n=="Bauru Simples"))g.items.unshift({n:"Bauru Simples",p:[10],d:"",f:[],a:[]});st.bauru=1;if(get("mlMenu"))try{localStorage.setItem("mlMenu",JSON.stringify(M))}catch(e){}save()}}
 const saveMenu=()=>{try{localStorage.setItem("mlMenu",JSON.stringify(M))}catch(e){aviso("Não consegui salvar o cardápio.")}};
 const preco=(g,it)=>g.s.length?g.s.map((z,j)=>z+" "+R(it.p[j]*100)).join(" · "):R(it.p[0]*100);
 function draw(){
@@ -212,64 +214,61 @@ function cart(){
  st.f.tipo??="";st.f.pag??="";st.f.larg??="58 mm";
  $("cart").innerHTML=`<h2>Pedido nº ${st.num}</h2><div class="tp">${["Retirada","Entrega","Mesa"].map(v=>`<button data-tipo="${v}" aria-pressed="${st.f.tipo==v}" class="${st.f.tipo==v?"on":st.f.tipo?"off":""}">${v}</button>`).join("")}</div>`+(st.cart.length?st.cart.map((i,k)=>`<div class="it"><div><b>${i.q}x ${esc(i.n)}</b><small>${esc([i.e,i.o].filter(Boolean).join(" · "))}</small>${R(i.p*i.q)}</div><button data-q="${k}" data-d="-1">−</button><button data-q="${k}" data-d="1">+</button></div>`).join(""):"<p>Pedido vazio. Toque no + para adicionar.</p>")+
  F.map(([k,t])=>`<input data-f="${k}" ${k=="taxa"?'inputmode="decimal"':""} placeholder="${t}" value="${esc(st.f[k]||"")}">`).join("")+
- `<select class="full" data-f="pag" aria-label="Forma de pagamento"><option value="">Forma de pagamento (obrigatório)</option>${["Pix","Dinheiro","Cartão"].map(v=>`<option ${st.f.pag==v?"selected":""}>${v}</option>`).join("")}</select>`+`<input data-f="troco" inputmode="decimal" placeholder="Quanto o cliente vai dar? (R$)" aria-label="Valor em dinheiro do cliente" value="${esc(st.f.troco||"")}"><h2 id="tr"></h2><h2 id="tot">Total: ${R(sum()+fee())}</h2><button class="pri full" data-r>Revisar pedido</button>
+ `<select class="full" data-f="pag" aria-label="Forma de pagamento"><option value="">Forma de pagamento (obrigatório)</option>${["Pix","Dinheiro","Cartão","No local"].map(v=>`<option ${st.f.pag==v?"selected":""}>${v}</option>`).join("")}</select>`+`<div class="tp" id="px">${[["sim","Pix pago"],["nao","Pix não pago"]].map(([v,n])=>`<button data-pago="${v}" class="${st.f.pago==v?"on":st.f.pago?"off":""}">${n}</button>`).join("")}</div>`+`<input data-f="troco" inputmode="decimal" placeholder="Quanto o cliente vai dar? (R$)" aria-label="Valor em dinheiro do cliente" value="${esc(st.f.troco||"")}"><h2 id="tr"></h2><h2 id="tot">Total: ${R(sum()+fee())}</h2><button class="pri full" data-r>Revisar pedido</button>
  <button class="full" data-x>Voltar</button>`;
  upd();
 }
 const dinheiro=()=>{const v=String(st.f.troco||"").replace("R$","").trim();return Math.round((parseFloat(v.includes(",")?v.replace(/\./g,"").replace(",","."):v)||0)*100)};
 function upd(){
- const din=st.f.pag=="Dinheiro",v=dinheiro(),d=v-sum()-fee();
+ const mesa=st.f.tipo=="Mesa",din=!mesa&&st.f.pag=="Dinheiro",v=dinheiro(),d=v-sum()-fee();
+ $("cart").querySelector('[data-f="pag"]').hidden=mesa;
+ $("px").hidden=mesa||st.f.pag!="Pix";
  $("cart").querySelector('[data-f="troco"]').hidden=!din;
  for(const k of ["end","taxa"])$("cart").querySelector(`[data-f="${k}"]`).hidden=st.f.tipo!="Entrega";
  $("cart").querySelector('[data-f="nome"]').placeholder="Nome do cliente ("+(st.f.tipo=="Entrega"?"opcional":"obrigatório")+")";
  $("tot").textContent="Total: "+R(sum()+fee());
- $("tr").textContent=st.f.pag=="Pix"?"Pix - Pago ✅":din&&v?(d<0?"Faltam "+R(-d):"Troco: "+R(d)):"";
+ $("tr").textContent=mesa?"Ainda vai pagar":din&&v?(d<0?"Faltam "+R(-d):"Troco: "+R(d)):"";
 }
 function falta(){
  const vazio=k=>!String(st.f[k]??"").trim(),ent=st.f.tipo=="Entrega";
- const k=!st.f.tipo?"tipo":!ent&&vazio("nome")?"nome":ent&&vazio("end")?"end":ent&&vazio("taxa")?"taxa":!st.f.pag?"pag":st.f.pag=="Dinheiro"&&dinheiro()<sum()+fee()?"troco":"";
+ const k=!st.f.tipo?"tipo":!ent&&vazio("nome")?"nome":ent&&vazio("end")?"end":ent&&vazio("taxa")?"taxa":st.f.tipo=="Mesa"?"":!st.f.pag?"pag":st.f.pag=="Pix"&&!st.f.pago?"pago":st.f.pag=="Dinheiro"&&dinheiro()<sum()+fee()?"troco":"";
  if(!k)return false;
- aviso(!st.cart.length?"Adicione itens.":k=="nome"?"Digite o nome do cliente.":k=="tipo"?"Escolha Retirada ou Entrega.":k=="taxa"?"Digite a taxa de entrega.":k=="end"?"Preencha o endereço da entrega.":k=="pag"?"Escolha a forma de pagamento.":"Digite o valor em dinheiro, igual ou maior que o total.");
+ aviso(!st.cart.length?"Adicione itens.":k=="nome"?"Digite o nome do cliente.":k=="tipo"?"Escolha Retirada ou Entrega.":k=="taxa"?"Digite a taxa de entrega.":k=="end"?"Preencha o endereço da entrega.":k=="pag"?"Escolha a forma de pagamento.":k=="pago"?"O Pix já foi pago?":"Digite o valor em dinheiro, igual ou maior que o total.");
  $("cart").querySelector(`[data-f="${k}"],[data-${k}]`)?.focus();return true;
 }
-function receipt(){
- const w=32,line="-".repeat(w),f=st.f,agora=new Date();
- const wrap=x=>x.match(new RegExp(".{1,"+w+"}(\\s|$)|.{1,"+w+"}","g"))?.map(y=>y.trim()).join("\n")||"";
- const mid=x=>" ".repeat(Math.max(0,(w-x.length)>>1))+x;
- const row=(a,b)=>a+" ".repeat(Math.max(1,w-a.length-b.length))+b;
- const t=[mid("MIGUEL LANCHES"),mid("COMPROVANTE DE PEDIDO"),"","PEDIDO: "+String(st.num).padStart(5,"0"),"DATA: "+agora.toLocaleDateString("pt-BR"),"HORA: "+agora.toLocaleTimeString("pt-BR").slice(0,5),"","MODALIDADE: "+f.tipo.toUpperCase(),"",...(f.nome?.trim()?[wrap("CLIENTE: "+f.nome.trim().toUpperCase())]:[])];
- if(f.tipo=="Entrega")t.push("",wrap("ENDEREÇO: "+f.end.trim().toUpperCase()));
- t.push(line,"ITENS DO PEDIDO","");
- st.cart.forEach(i=>{t.push(wrap(`${i.q}x ${i.n.toUpperCase()}`));if(i.e)t.push(wrap(" + "+i.e));if(i.o)t.push(wrap(" OBS: "+i.o));t.push(row("",R(i.p*i.q)))});
- t.push(line,row("SUBTOTAL:",R(sum())));
- if(f.tipo=="Entrega")t.push(row("TAXA ENTREGA:",R(fee())));
- t.push("",row("TOTAL:",R(sum()+fee())),"",wrap("PAGAMENTO: "+f.pag.toUpperCase()+(f.pag=="Pix"?" - PAGO":"")));
- if(f.pag=="Dinheiro")t.push(row("DINHEIRO:",R(dinheiro())),row("TROCO:",R(dinheiro()-sum()-fee())));
- t.push(line,mid("OBRIGADO PELA PREFERÊNCIA!"),mid("VOLTE SEMPRE!"));
- return t.join("\n");
-}
-function via(tipo){
- const w=32,line="-".repeat(w),f=st.f;
- const wrap=(x,pre="")=>(x.match(new RegExp(".{1,"+(w-1)+"}(\\s|$)|.{1,"+(w-1)+"}","g"))||[]).map(y=>pre+y.trim()).join("\n");
- const row=(a,b)=>a+" ".repeat(Math.max(1,w-a.length-b.length))+b;
- const t=[tipo=="cozinha"?"~*** COZINHA ***":"~*** ENTREGADOR ***","~PEDIDO "+String(st.num).padStart(5,"0"),"HORA: "+new Date().toLocaleTimeString("pt-BR").slice(0,5),"MODALIDADE: "+f.tipo.toUpperCase()];
- if(f.nome?.trim())t.push(wrap("CLIENTE: "+f.nome.trim().toUpperCase()));
- if(tipo=="entregador")t.push(line,wrap("ENDERECO: "+f.end.trim().toUpperCase(),"~"));
- t.push(line);
- st.cart.forEach(i=>{const g=tipo=="cozinha"?"~":"";t.push(wrap(i.q+"x "+i.n.toUpperCase(),g));if(i.e)t.push(wrap("+ "+i.e,g));if(i.o)t.push(wrap("OBS: "+i.o.toUpperCase(),g));t.push("")});
- if(tipo=="entregador"){
-  const tot=sum()+fee();
-  t.push(line,row("TAXA ENTREGA:",R(fee())),"~"+row("TOTAL:",R(tot)),wrap("PAGAMENTO: "+f.pag.toUpperCase()));
-  if(f.pag=="Pix")t.push("~JA PAGO - NAO COBRAR");
-  else t.push("~"+row("COBRAR:",R(tot)));
-  if(f.pag=="Dinheiro")t.push(row("CLIENTE PAGA COM:",R(dinheiro())),"~"+row("LEVAR TROCO:",R(dinheiro()-tot)));
+const sem=x=>x.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function quebra(x){
+ const l=[""];
+ for(let p of sem(x).trim().split(/\s+/)){
+  const i=l.length-1;
+  if(l[i]&&(l[i]+" "+p).length<=16){l[i]+=" "+p;continue}
+  if(l[i])l.push("");
+  while(p.length>16){l[l.length-1]=p.slice(0,16);p=p.slice(16);l.push("")}
+  l[l.length-1]=p;
  }
- return t.join("\n");
+ return l.join("\n");
 }
-function escolher(num,segunda){
- const o=st.orders.find(o=>o.num==num);
- $("pr").innerHTML=`<h2 tabindex="-1" autofocus>Imprimir pedido nº ${o.num}</h2>`+[["coz","🍳 Cozinha"],["ent","🛵 Entregador"],["txt","🧾 Cliente"]].filter(([k])=>o[k]).map(([k,n])=>`<button class="pri full" data-via="${k}" data-n="${o.num}" data-seg="${segunda?1:""}">${n}</button>`).join("")+`<button class="full" data-x>Fechar</button>`;
- $("pr").showModal();
+const curto=n=>n.replace(/^(Pizza|Pastel) (.*) \((Média|Grande)\)$/,(a,t,s,z)=>t+" "+z[0]+" "+s).replace(/[()]/g,"");
+function cupom(){
+ const f=st.f,sep="=".repeat(16),dir=v=>R(v).padStart(16),ent=f.tipo=="Entrega",tot=sum()+fee();
+ const t=[" MIGUEL LANCHES",sep];
+ if(f.nome?.trim())t.push(quebra("CLIENTE: "+f.nome.toUpperCase()));
+ t.push("PEDIDO:");
+ st.cart.forEach(i=>{t.push(quebra(i.q+"x "+curto(i.n).toUpperCase()));if(i.e)t.push(quebra("+ "+i.e.toUpperCase()));if(i.o)t.push(quebra("OBS: "+i.o.toUpperCase()))});
+ t.push(sep,"ENTREGA:",f.tipo.toUpperCase());
+ if(ent)t.push("ENDERECO:",quebra(f.end.toUpperCase()));
+ t.push(sep);
+ if(f.tipo=="Mesa")t.push(quebra("AINDA VAI PAGAR"));
+ else if(f.pag=="No local")t.push(quebra("AINDA VAI PAGAR NO LOCAL"));
+ else{
+  t.push(quebra("PAGAMENTO: "+f.pag.toUpperCase()));
+  t.push(f.pag=="Pix"&&f.pago=="sim"?quebra("JA PAGO - NAO COBRAR"):"A COBRAR");
+  if(f.pag=="Dinheiro")t.push("PAGA COM:",dir(dinheiro()),"TROCO:",dir(dinheiro()-tot));
+ }
+ t.push(sep);
+ if(ent)t.push("TAXA ENTREGA:",dir(fee()));
+ t.push("TOTAL:",dir(tot));
+ return t.join("\n");
 }
 let usbDev;
 async function usb(t){
@@ -291,15 +290,15 @@ async function usb(t){
 function revisar(){
  if(!st.cart.length)return aviso("Adicione itens primeiro.");
  if(falta())return;
- const f=st.f,din=f.pag=="Dinheiro",ent=f.tipo=="Entrega";
+ const f=st.f,mesa=f.tipo=="Mesa",din=!mesa&&f.pag=="Dinheiro",ent=f.tipo=="Entrega";
  $("rev").innerHTML=`<h2>Pedido nº ${st.num}</h2><b>${esc(f.nome||"")}</b><small>${esc(f.tipo)}${ent?" · "+esc(f.end):""}</small>`+
  st.cart.map(i=>`<div class="ri"><div><b>${i.q}x ${esc(i.n)}</b>${i.e?`<small>+ ${esc(i.e)}</small>`:""}${i.o?`<small><b>Obs: ${esc(i.o)}</b></small>`:""}</div><span>${R(i.p*i.q)}</span></div>`).join("")+
- `<div class="res">${ent?"Taxa de entrega: "+R(fee())+"<br>":""}Pagamento: ${esc(f.pag)}${din?`<br>Recebe: ${R(dinheiro())}<br><b>Troco: ${R(dinheiro()-sum()-fee())}</b>`:""}<div class="tt"><span>Total</span><span>${R(sum()+fee())}</span></div></div>
+ `<div class="res">${ent?"Taxa de entrega: "+R(fee())+"<br>":""}${mesa?"Ainda vai pagar":"Pagamento: "+esc(f.pag)+(f.pag=="Pix"?(f.pago=="sim"?" (pago)":" (a cobrar)"):"")}${din?`<br>Recebe: ${R(dinheiro())}<br><b>Troco: ${R(dinheiro()-sum()-fee())}</b>`:""}<div class="tt"><span>Total</span><span>${R(sum()+fee())}</span></div></div>
  <button class="pri full" data-done>Concluir pedido</button>
  <button class="full" data-x>Editar pedido</button>`;
  $("rev").showModal();
 }
-const bytes=t=>{const s="\x1b@"+t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7e\n]/g," ").replace(/^ *MIGUEL LANCHES$/m,"\x1ba\x01\x1bE\x01\x1d!\x01MIGUEL LANCHES\x1d!\x00\x1bE\x00\x1ba\x00").replace(/^TOTAL:.*$/m,"\x1bE\x01$&\x1bE\x00").replace(/^~(.*)$/gm,"\x1bE\x01\x1d!\x01$1\x1d!\x00\x1bE\x00")+"\n\n\n\n";return Uint8Array.from(s,c=>c.charCodeAt(0))};
+const bytes=t=>Uint8Array.from("\x1b@\x1bE\x01\x1d!\x11"+sem(t).replace(/[^\x20-\x7e\n]/g," ")+"\n\x1d!\x00\x1bE\x00\n\n\n",c=>c.charCodeAt(0));
 function rawbt(t){
  location.href="intent:base64,"+btoa(String.fromCharCode(...bytes(t)))+"#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;";
  setTimeout(()=>{if(!document.hidden&&document.hasFocus())aviso("O RawBT não abriu. Confira se ele está instalado e abra o site no Chrome.")},2500);
@@ -308,7 +307,7 @@ function enviar(t){
  if(st.ligado){enfileirar([t]);return aviso("Enviado para a impressora.")}
  try{
   if(st.met=="USB")usb(t);
-  else if(st.met=="Sistema"){$("print").textContent=t.replace(/^~/gm,"");window.print()}
+  else if(st.met=="Sistema"){$("print").textContent=t;window.print()}
   else rawbt(t);
  }catch(e){aviso("Erro ao imprimir: "+e.message)}
 }
@@ -321,9 +320,8 @@ function aba(n){
 }
 function concluir(){
  if(!st.cart.length||falta())return;
- const t=receipt(),num=st.num;registrar(t);Object.assign(st.orders.find(o=>o.num==num),{coz:via("cozinha"),ent:st.f.tipo=="Entrega"?via("entregador"):""});st.num++;st.cart=[];st.f={larg:st.f.larg};save();
- $("rev").close();$("cart").close();draw();aba(1);
- if(st.ligado){const o=st.orders.find(o=>o.num==num);enfileirar([o.coz,o.ent].filter(Boolean))}else escolher(num);
+ const t=cupom();registrar(t);st.num++;st.cart=[];st.f={larg:st.f.larg};save();
+ $("rev").close();$("cart").close();draw();aba(1);enviar(t);
 }
 document.onclick=async e=>{
  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
@@ -337,8 +335,8 @@ document.onclick=async e=>{
  else if("done" in d)concluir();
  else if(d.aba)aba(+d.aba);
  else if("adm" in d)adm();
- else if(d.v)escolher(d.v,1);
- else if(d.via)enviar(st.orders.find(o=>o.num==d.n)[d.via]+(d.seg?"\n*** 2a VIA ***":""));
+ else if(d.v)enviar(st.orders.find(o=>o.num==d.v).txt+"\n*** 2a VIA ***");
+ else if(d.pago){st.f.pago=d.pago;save();cart()}
  else if("r" in d)revisar();
 };
 document.oninput=e=>{const k=e.target.dataset.f;if(!k)return;st.f[k]=e.target.value;save();if(k=="larg")return;upd();draw();if(k=="pag"&&e.target.value=="Dinheiro")$("cart").querySelector('[data-f="troco"]').focus()};
